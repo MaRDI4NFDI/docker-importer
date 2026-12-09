@@ -69,7 +69,25 @@ LICENSES = {
     "MIT": "wd:Q334661",
     "GPL-2": "wd:Q10513450",
     "GPL-3": "wd:Q10513445",
+    # Other spellings of the licences above that OpenML gives.
+    "Public Domain (CC0)": "wd:Q6938433",
 }
+
+
+def _licence_key(name: str) -> str:
+    """A licence name without case, hyphens and extra spaces: ``cc-by 4.0`` -> ``cc by 4.0``."""
+    return " ".join(name.replace("-", " ").lower().split())
+
+
+_LICENSE_KEYS = {_licence_key(name): qid for name, qid in LICENSES.items()}
+
+
+def licence_item(name: Optional[str]) -> Optional[str]:
+    """The item of an OpenML licence name, ``None`` if it is not listed.
+
+    Case, hyphens and spaces are ignored, so ``CC-BY 4.0`` is ``CC BY 4.0``.
+    """
+    return _LICENSE_KEYS.get(_licence_key(name)) if name else None
 
 DOI = re.compile(r"\b(10\.\d{4,9}/[^\s?#&\"<>]+)")
 ARXIV = re.compile(r"arxiv\.org/(?:abs|pdf)/([^\s?#]+?)(?:v\d+)?(?:\.pdf)?/?$", re.I)
@@ -228,7 +246,7 @@ def statements(record: dict) -> list[Field]:
         Field("wdt:P2093", r.get("contributors", []), ("wdt:P3831", CONTRIBUTOR), by_qualifier=True),
         Field("collection date", one(r.get("collection_date"))),
         Field("upload date", [f"+{r['upload_date']}T00:00:00Z"] if r.get("upload_date") else []),
-        Field("wdt:P275", one(LICENSES.get(r.get("licence")))),
+        Field("wdt:P275", one(licence_item(r.get("licence")))),
         Field("wdt:P953", [u for u in (r.get("url"), r.get("parquet_url"), r.get("original_data_url"))
                            if u and URL.match(u)],
               compare="url"),

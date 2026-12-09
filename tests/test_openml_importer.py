@@ -58,6 +58,20 @@ IRIS_QUALITIES = [
 
 
 class RecordTests(unittest.TestCase):
+    def test_licence_spellings(self):
+        cc0 = R.LICENSES["CC0"]
+        self.assertEqual(R.licence_item("Public Domain (CC0)"), cc0)
+        self.assertEqual(R.licence_item("cc0"), cc0)
+        self.assertEqual(R.licence_item("CC-BY 4.0"), R.LICENSES["CC BY 4.0"])
+        self.assertEqual(R.licence_item(" cc  by-nc-sa 4.0 "), R.LICENSES["CC BY-NC-SA 4.0"])
+        # Not a licence, or not one we can tell: not written.
+        for name in ("Public", "public domain", "CC BY", "", None):
+            self.assertIsNone(R.licence_item(name))
+        # The statement uses it.
+        record = R.record_from_api(dict(IRIS, licence="Public Domain (CC0)"), IRIS_QUALITIES)
+        licence = [f for f in R.statements(record) if f.prop == "wdt:P275"][0]
+        self.assertEqual(licence.values, [cc0])
+
     def test_nested_lists_are_flattened(self):
         # Some OpenML datasets give a list inside the contributor list.
         description = dict(IRIS, creator=[["A. One", " B.  Two "], "C. Three"],

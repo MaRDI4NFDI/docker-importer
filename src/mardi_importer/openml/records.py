@@ -105,10 +105,25 @@ class Field(NamedTuple):
 
 
 def as_list(value) -> list:
-    """OpenML gives a single value instead of a one-element list; undo that."""
+    """OpenML gives a single value instead of a one-element list; undo that.
+
+    Some datasets nest lists (e.g. ``"contributor": [["A", "B"], "C"]``);
+    they are flattened, so every element is a single value.
+    """
     if value is None or value == "":
         return []
-    return value if isinstance(value, list) else [value]
+    if not isinstance(value, list):
+        return [value]
+    return [v for element in value for v in as_list(element)]
+
+
+def texts(value) -> list[str]:
+    """The non-empty texts of a single value or (nested) list, cleaned.
+
+    Numbers are written as text; objects (``dict``) are skipped, as
+    :func:`record_from_api` does for single values.
+    """
+    return [t for t in (clean_text(str(v)) for v in as_list(value) if not isinstance(v, dict)) if t]
 
 
 def clean_text(text: str) -> str:
@@ -180,8 +195,8 @@ def record_from_api(description: dict, qualities: list) -> dict:
         "name": text("name"),
         "version": text("version"),
         "description": text("description"),
-        "creators": [clean_text(c) for c in as_list(d.get("creator")) if clean_text(c)],
-        "contributors": [clean_text(c) for c in as_list(d.get("contributor")) if clean_text(c)],
+        "creators": texts(d.get("creator")),
+        "contributors": texts(d.get("contributor")),
         "collection_date": text("collection_date"),
         "upload_date": upload[:10] if upload else None,
         "licence": text("licence"),
@@ -190,7 +205,7 @@ def record_from_api(description: dict, qualities: list) -> dict:
         "parquet_url": text("parquet_url"),
         "default_target_attribute": text("default_target_attribute"),
         "row_id_attribute": text("row_id_attribute"),
-        "tags": sorted({t for t in as_list(d.get("tag")) if t in SEMANTIC_TAGS}),
+        "tags": sorted({t for t in texts(d.get("tag")) if t in SEMANTIC_TAGS}),
         "paper_url": text("paper_url"),
         "md5_checksum": text("md5_checksum"),
         "format": text("format"),

@@ -58,6 +58,17 @@ IRIS_QUALITIES = [
 
 
 class RecordTests(unittest.TestCase):
+    def test_nested_lists_are_flattened(self):
+        # Some OpenML datasets give a list inside the contributor list.
+        description = dict(IRIS, creator=[["A. One", " B.  Two "], "C. Three"],
+                           contributor=[["D. Four", None, ""], {"x": 1}, "E. Five"],
+                           tag=[["Biology", "study_1"], "Chemistry"])
+        record = R.record_from_api(description, IRIS_QUALITIES)
+        self.assertEqual(record["creators"], ["A. One", "B. Two", "C. Three"])
+        self.assertEqual(record["contributors"], ["D. Four", "E. Five"])
+        self.assertIn("Chemistry", record["tags"])
+        self.assertNotIn("study_1", record["tags"])
+
     def test_record_from_api(self):
         record = R.record_from_api(IRIS, IRIS_QUALITIES)
         self.assertEqual(record["description"], "**Author**: R.A. Fisher **Source**: UCI 4. Relevant Information")

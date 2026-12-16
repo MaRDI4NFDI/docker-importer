@@ -38,6 +38,8 @@ from mardi_importer.logger.logging_utils import get_logger_safe
 from wikibaseintegrator.wbi_login import LoginError
 
 WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
+WIKIDATA_INSTANCE_OF = "P31"
+WIKIDATA_HUMAN = "Q5"
 
 
 class WikidataImporter:
@@ -406,6 +408,9 @@ class WikidataImporter:
                         )
                         continue
 
+                # Check before the Wikidata IDs in the claims become local IDs
+                is_human = self._is_human(entity)
+
                 if recurse:
                     self._convert_claim_ids(entity)
 
@@ -431,6 +436,8 @@ class WikidataImporter:
                         entity.claims,
                         ActionIfExists.APPEND_OR_REPLACE,
                     )
+                    if is_human:
+                        self._add_person_profile_claim(local_entity)
                     local_entity.write(login=self.api.login)
                     if self.query("local_id", wikidata_id) and recurse:
                         self.update_has_all_claims(wikidata_id)
@@ -443,6 +450,8 @@ class WikidataImporter:
                         f"No local id found. Creating item for wikidata id {wikidata_id} with data: {entity}"
                     )
                     # Create entity
+                    if is_human:
+                        self._add_person_profile_claim(entity)
                     try:
                         local_id = entity.write(login=self.api.login, as_new=True).id
                     except ModificationFailed as e:
@@ -991,6 +1000,38 @@ class WikidataImporter:
                 prop_nr=self.wikidata_PID,
             )
         return entity.add_claims(claim)
+
+    def _is_human(self, entity):
+        """Check if a Wikidata entity is an instance of human.
+
+        Only works while the claims still contain Wikidata IDs, i.e.
+        before _convert_claim_ids is called.
+
+        Args:
+            entity: WikibaseIntegrator entity as read from Wikidata
+
+        Returns:
+            bool: True if one of its "instance of" values is human
+        """
+        for claim in entity.claims.get(WIKIDATA_INSTANCE_OF):
+            # "unknown value" and "no value" statements have no datavalue
+            datavalue = claim.mainsnak.datavalue or {}
+            if datavalue.get("value", {}).get("id") == WIKIDATA_HUMAN:
+                return True
+        return False
+
+    def _add_person_profile_claim(self, entity):
+        """Function for in-place addition of the MaRDI person profile
+        type, which makes the portal create a profile page.
+
+        An existing profile type is kept, because the portal expects
+        exactly one per item.
+
+        Args:
+            entity: local WikibaseIntegrator entity
+        """
+        claim = self.api.get_claim("MaRDI profile type", "MaRDI person profile")
+        entity.claims.add(claim, ActionIfExists.KEEP)
 
     def query(self, parameter, wikidata_id):
         """Query the wb_id_mapping db table for a given parameter.

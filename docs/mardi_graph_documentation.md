@@ -210,7 +210,7 @@ How values are stored:
 | arXiv author ID | arXiv-, polyDB-Importer |
 | employer | polyDB-Importer |
 | aliases | Julia-Importer (new items), polyDB-Importer |
-| MaRDI profile type | zbMATH-, Crossref-, arXiv-, Zenodo-, CRAN-, Julia-Importer |
+| MaRDI profile type | zbMATH-, Crossref-, arXiv-, Zenodo-, CRAN-, Julia-, Wikidata-Importer |
 
 How names are stored, as label and as author name string:
 
